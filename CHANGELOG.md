@@ -8,6 +8,13 @@ This project is in its pre-stable stage and uses [Semantic Versioning](https://s
 release will be its first [Date Versioning](https://datevers.ing) release (`vYY.MM.DD`, the UTC release date), and every
 release after it will be too.
 
+## v0.1.1 - 2026-12-11
+
+### Changed
+
+- The README's `version` field covers both of the game's versioning stages: its SemVer version (`0.1.0`) while it's
+  pre-stable, then the SemVer form of its Date Version (`26.12.11` → `26.12.1100`)
+
 ## v0.1.0 - 2026-12-11
 
 The first numbered release, after the server manager had been running unversioned for Flappie Race.
