@@ -6,6 +6,7 @@ import docker
 import requests
 import semantic_version as semver
 from app.config import log
+from app.versions import supported_versions
 from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel
 
@@ -16,7 +17,8 @@ IMAGE_NAME = f"{DOCKER_USER}/{DOCKER_REPO}"
 SECRETS_VOLUME = "flappieracebackend_nginx_secrets"
 MAX_CONTAINER_RETRIES = 10
 MAX_RUNNING_SERVERS = 20
-MAX_TAGS = 5
+MAX_TAGS = 5  # how many of the newest game versions are supported
+MAX_TAG_PAGES = 3  # Docker Hub pages of 100 tags to read when looking for them
 
 
 log.init_loggers(__name__)
@@ -78,6 +80,14 @@ async def request_game(game_request: GameRequest):
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Max amount of official servers reached! Try joining a public one.",
         )
+    if not latest_tags:
+        # Docker Hub was unreachable or listed no versions last time: try again before giving up
+        get_latest_image_tags(DOCKER_USER, DOCKER_REPO)
+        if not latest_tags:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="No game versions are available right now. Try again soon.",
+            )
     if version < min_supported_tag:
         raise HTTPException(
             status_code=status.HTTP_426_UPGRADE_REQUIRED,
@@ -96,26 +106,27 @@ async def request_game(game_request: GameRequest):
 
 
 def get_latest_image_tags(user: str, repo: str):
-    params = {"page_size": MAX_TAGS}
-    req = requests.get(url=DOCKER_HUB_URL.format(user=user, repo=repo), params=params)
-    if req.status_code != 200:
-        logger.error("Failed to get latest image tags!")
-        return
-    data = req.json()
-    tags = []
-    min_tag = None
-    for tag in data["results"]:
+    # Read up to MAX_TAG_PAGES pages of tags: branch and short tags share the list with real versions
+    url = DOCKER_HUB_URL.format(user=user, repo=repo)
+    params = {"page_size": 100}
+    names = []
+    for _ in range(MAX_TAG_PAGES):
         try:
-            version: semver.Version = semver.Version(tag["name"])
-        except ValueError:
-            continue
-        else:
-            if min_tag == None or min_tag > version:
-                min_tag = version
-            tags.append(version)
+            req = requests.get(url=url, params=params, timeout=10)
+        except requests.RequestException as err:
+            logger.error(f"Failed to get latest image tags: {err}")
+            return
+        if req.status_code != 200:
+            logger.error("Failed to get latest image tags!")
+            return
+        data = req.json()
+        names += [tag["name"] for tag in data.get("results", [])]
+        if not data.get("next"):
+            break
+        url, params = data["next"], None
     global latest_tags, min_supported_tag
-    latest_tags = tags
-    min_supported_tag = min_tag
+    latest_tags = supported_versions(names, MAX_TAGS)
+    min_supported_tag = latest_tags[-1] if latest_tags else None
     logger.info(
         f"Got latest tags. New supported tags: {', '.join(str(v) for v in latest_tags)}, minimum supported version: {min_supported_tag}"
     )
