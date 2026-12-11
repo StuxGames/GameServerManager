@@ -14,9 +14,10 @@ alongside [GameServerList](https://github.com/StuxGames/GameServerList).
     - `name` (string) - the name of the game server for the server browser
     - `list` (bool) - if the game should appear in the server browser
     - `version` (string) - the game version to run: one of the game's Docker image tags, as a full
-      `major.minor.patch` version. Flappie Race releases use [Date Versioning](https://datevers.ing), so their image
-      tags are its SemVer form: `26.12.11` → `26.12.1100`, `26.12.11-1` → `26.12.1101`. That keeps same-day releases in
-      order (`26.12.1101` > `26.12.1100` > `26.12.11`)
+      `major.minor.patch` version. While Flappie Race is pre-stable that's its SemVer version as it is (`0.1.0`).
+      From its first stable release it uses [Date Versioning](https://datevers.ing), and the tag is the SemVer form of
+      its Date Version: `26.12.11` → `26.12.1100`, `26.12.11-1` → `26.12.1101`, which keeps same-day releases in order
+      (`26.12.1101` > `26.12.1100` > `26.12.11`)
   - Returns the following JSON if successful:
     - `port` (int) the port the created game server is using, which the game client should connect to
   - Which versions it runs: the newest 5 version tags of the game's Docker image (`stuxgames/flappierace`). Branch tags
